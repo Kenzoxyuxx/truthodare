@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Truth or Dare</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    background: radial-gradient(circle at 20% 20%, #3b1d60, #1b0f33 55%, #0d0620);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow: hidden;
+  }
+
+  /* floating background particles */
+  .sparkle {
+    position: fixed;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,.8), rgba(255,255,255,0));
+    pointer-events: none;
+    animation: floatUp linear infinite;
+    z-index: 0;
+  }
+  @keyframes floatUp {
+    from { transform: translateY(0) scale(1); opacity: .7; }
+    to { transform: translateY(-110vh) scale(.4); opacity: 0; }
+  }
+
+  #app {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 480px;
+    text-align: center;
+  }
+
+  .screen { display: none; animation: fadeIn .35s ease; }
+  .screen.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  h1 {
+    font-size: 3rem;
+    letter-spacing: 2px;
+    background: linear-gradient(90deg, #ff5e7e, #ff9a56, #ffd166);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    margin-bottom: 6px;
+    text-shadow: 0 0 30px rgba(255, 154, 86, .35);
+  }
+  .subtitle { color: #b9a6e6; margin-bottom: 32px; font-size: .95rem; }
+
+  .card {
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 20px;
+    padding: 28px 24px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 12px 40px rgba(0,0,0,.45);
+  }
+
+  h2 { font-size: 1.25rem; margin-bottom: 20px; color: #ffd166; }
+
+  /* player setup */
+  .stepper { display: flex; align-items: center; justify-content: center; gap: 20px; margin-bottom: 24px; }
+  .stepper button {
+    width: 44px; height: 44px; font-size: 1.5rem; border-radius: 50%;
+    border: none; cursor: pointer;
+    background: linear-gradient(135deg, #ff5e7e, #ff9a56);
+    color: #fff; font-weight: 700;
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .stepper button:hover { transform: scale(1.1); box-shadow: 0 4px 16px rgba(255,94,126,.5); }
+  .stepper .count { font-size: 2.4rem; font-weight: 700; color: #fff; min-width: 56px; }
+
+  .names { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 24px; }
+  .names input {
+    width: 100%; padding: 12px 14px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.08);
+    color: #fff; font-size: 1rem; outline: none; text-align: center;
+  }
+  .names input::placeholder { color: rgba(255,255,255,.4); }
+  .names input:focus { border-color: #ff9a56; background: rgba(255,255,255,.12); }
+
+  .btn {
+    padding: 14px 28px; font-size: 1.05rem; font-weight: 700; color: #fff;
+    border: none; border-radius: 14px; cursor: pointer;
+    background: linear-gradient(135deg, #ff5e7e, #ff9a56);
+    box-shadow: 0 6px 20px rgba(255,94,126,.35);
+    transition: transform .15s ease, box-shadow .15s ease, opacity .15s ease;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(255,94,126,.5); }
+  .btn:active { transform: translateY(0); }
+  .btn.ghost {
+    background: transparent; border: 1px solid rgba(255,255,255,.25);
+    box-shadow: none; color: #d5c7f7;
+  }
+  .btn.ghost:hover { background: rgba(255,255,255,.06); }
+
+  /* game screen */
+  .turn-player { font-size: 1.9rem; font-weight: 800; color: #ffd166; margin-bottom: 8px; }
+  .turn-hint { color: #b9a6e6; margin-bottom: 24px; font-size: .95rem; }
+  .choice-btns { display: flex; gap: 14px; justify-content: center; margin-bottom: 20px; }
+  .choice-btns .btn { flex: 1; }
+  .btn.truth { background: linear-gradient(135deg, #36d1dc, #5b86e5); box-shadow: 0 6px 20px rgba(54,209,220,.35); }
+  .btn.truth:hover { box-shadow: 0 10px 26px rgba(54,209,220,.5); }
+  .btn.dare { background: linear-gradient(135deg, #ff5e7e, #ff9a56); box-shadow: 0 6px 20px rgba(255,94,126,.35); }
+  .btn.dare:hover { box-shadow: 0 10px 26px rgba(255,94,126,.5); }
+
+  /* challenge card */
+  #challengeCard { display: none; }
+  #challengeCard.active { display: block; animation: popIn .3s ease; }
+  @keyframes popIn { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .challenge-type { font-size: .85rem; letter-spacing: 2px; font-weight: 700; margin-bottom: 10px; }
+  .challenge-type.TRUTH { color: #6fd5ff; }
+  .challenge-type.DARE { color: #ff9a56; }
+  .challenge-text { font-size: 1.25rem; line-height: 1.5; margin-bottom: 24px; min-height: 76px; }
+
+  /* player list / wheel */
+  .player-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 24px; }
+  .chip {
+    padding: 8px 16px; border-radius: 999px; font-size: .85rem;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15);
+    cursor: pointer; transition: all .2s ease;
+  }
+  .chip:hover { background: rgba(255,255,255,.15); }
+  .chip.current { background: linear-gradient(135deg, #ff5e7e, #ff9a56); border-color: transparent; font-weight: 700; }
+  .chip.skip { opacity: .35; text-decoration: line-through; }
+  .chip-label { display: block; margin-bottom: 10px; font-size: .8rem; color: #b9a6e6; }
+
+  .controls { display: flex; gap: 12px; justify-content: center; margin-top: 20px; flex-wrap: wrap; }
+  .controls .btn { flex: 1; min-width: 120px; }
+
+  .winner { font-size: 1.4rem; color: #ffd166; margin: 10px 0 4px; font-weight: 800; }
+
+  @media (max-width: 400px) {
+    h1 { font-size: 2.4rem; }
+    .choice-btns { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Setup screen -->
+  <section class="screen active" id="setupScreen">
+    <h1>TRUTH<br>OR&nbsp;DARE</h1>
+    <p class="subtitle">The classic party game — with a twist of chaos</p>
+    <div class="card">
+      <h2>How many players?</h2>
+      <div class="stepper">
+        <button id="minusBtn" aria-label="Decrease players">−</button>
+        <span class="count" id="playerCount">4</span>
+        <button id="plusBtn" aria-label="Increase players">+</button>
+      </div>
+      <div class="names" id="nameInputs"></div>
+      <button class="btn" id="startBtn">Start Game</button>
+    </div>
+  </section>
+
+  <!-- Game screen -->
+  <section class="screen" id="gameScreen">
+    <div class="card">
+      <p class="chip-label">Click a chip to choose the next player</p>
+      <div class="player-chips" id="playerChips"></div>
+      <div class="turn-player" id="turnPlayer"></div>
+      <div class="turn-hint" id="turnHint">Choose Truth or Dare</div>
+
+      <div class="choice-btns">
+        <button class="btn truth" id="truthBtn">Truth</button>
+        <button class="btn dare" id="dareBtn">Dare</button>
+      </div>
+
+      <div id="challengeCard">
+        <div class="challenge-type" id="challengeType">TRUTH</div>
+        <div class="challenge-text" id="challengeText"></div>
+        <button class="btn" id="nextBtn">Next Player</button>
+      </div>
+
+      <div class="controls">
+        <button class="btn ghost" id="restartBtn">Restart</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Winner screen -->
+  <section class="screen" id="winnerScreen">
+    <h1>WE HAVE<br>A WINNER</h1>
+    <div class="card">
+      <div class="winner" id="winnerName"></div>
+      <p class="subtitle" style="margin-bottom:20px">survived all the truth bombs and wild dares!</p>
+      <button class="btn" id="playAgainBtn">Play Again</button>
+      <div class="controls">
+        <button class="btn ghost" id="winnerRestartBtn">New Game</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- Prompt banks ----------
+  const TRUTHS = [
+    "What's the most embarrassing thing you've ever done in public?",
+    "What's a lie you've told to a family member?",
+    "Who in this room would you trust with your phone unlocked?",
+    "What's the weirdest thing you've ever eaten?",
+    "What's the last thing you googled?",
+    "What's your most childish fear?",
+    "Have you ever faked being sick to get out of something?",
+    "What's the biggest trouble you've ever gotten into?",
+    "What's a habit you're secretly proud of?",
+    "What's the worst date you've ever been on?",
+    "If you could swap lives with anyone in this room, who would it be?",
+    "What's a secret you've never told anyone here?",
+    "What's the cringiest thing on your social media?",
+    "Have you ever sent a text to the wrong person? What did it say?",
+    "What's the last dream you remember?",
+    "What song can you not stop listening to lately?",
+    "Who's your secret celebrity crush?",
+    "What's your most useless talent?",
+    "Have you ever lied about your age?",
+    "What's the most money you've ever found?",
+    "What's something you did as a kid that you still feel guilty about?",
+    "What's the best compliment you've ever received?",
+    "Have you ever snooped through someone's phone?",
+    "What's a phrase you overuse?",
+    "What's the weirdest thing you've done when you thought no one was watching?",
+    "If you had to eat one food forever, what would it be?",
+    "What's your biggest pet peeve about the person to your right?",
+    "Have you ever broken something and blamed someone else?",
+    "What's the most spontaneous thing you've ever done?",
+    "What's a nickname you secretly love or hate?"
+  ];
+
+  const DARES = [
+    "Speak in an accent for the next three turns.",
+    "Do 10 push-ups right now.",
+    "Post a selfie with your best silly face to your story (or show it to everyone).",
+    "Sing the chorus of your favorite song out loud.",
+    "Let someone in the room send one text from your phone.",
+    "Do your best impression of the person to your left.",
+    "Talk without blinking until your next turn.",
+    "Let everyone watch you do the worm (or your best dance move).",
+    "Say the alphabet backwards as fast as you can.",
+    "Improvise a 30-second rap about the person across from you.",
+    "Let the group pick an emoji that you have to use in your next message all day.",
+    "Hold a plank for 30 seconds.",
+    "Speak only in questions until your next turn.",
+    "Let someone else choose your next snack or drink.",
+    "Do your best robot walk across the room.",
+    "Tell a joke. If nobody laughs, try again with a worse one.",
+    "Wear a piece of clothing backwards until your next turn.",
+    "Balance a book on your head and walk across the room.",
+    "Let someone doodle on your hand or arm (washable!).",
+    "Make the noise of your favorite animal until someone guesses it.",
+    "Lick your elbow (try it!).",
+    "Give a 30-second infomercial for an everyday object in the room.",
+    "Text your mom a random compliment right now.",
+    "Do a dramatic movie-style slow-motion walk across the room.",
+    "Let the group give you a new temporary nickname.",
+    "Do the chicken dance until someone else's next turn.",
+    "Let everyone take a turn asking you one rapid-fire question.",
+    "Whisper a secret fact about yourself to the person on your right.",
+    "Spin around 10 times and try to walk in a straight line.",
+    "Let someone pick what you wear for the rest of the game (or your next outfit)."
+  ];
+
+  // ---------- DOM ----------
+  const $ = (id) => document.getElementById(id);
+  const screens = { setup: $('setupScreen'), game: $('gameScreen'), winner: $('winnerScreen') };
+
+  // ---------- State ----------
+  let players = [];
+  let currentIndex = 0;
+  let used = { TRUTH: new Set(), DARE: new Set() };
+  const MAX_PLAYERS = 12;
+  const MIN_PLAYERS = 2;
+
+  // ---------- Sparkles ----------
+  function spawnSparkles() {
+    for (let i = 0; i < 18; i++) {
+      const s = document.createElement('div');
+      s.className = 'sparkle';
+      s.style.left = Math.random() * 100 + 'vw';
+      s.style.bottom = -20 + 'px';
+      const size = 4 + Math.random() * 14;
+      s.style.width = size + 'px';
+      s.style.height = size + 'px';
+      s.style.animationDuration = (8 + Math.random() * 12) + 's';
+      s.style.animationDelay = Math.random() * 8 + 's';
+      document.body.appendChild(s);
+    }
+  }
+
+  // ---------- Screen switching ----------
+  function showScreen(name) {
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    screens[name].classList.add('active');
+  }
+
+  // ---------- Setup ----------
+  const nameInputs = $('nameInputs');
+  const playerCountEl = $('playerCount');
+
+  function renderNameInputs() {
+    const count = parseInt(playerCountEl.textContent, 10);
+    nameInputs.innerHTML = '';
+    for (let i = 0; i < count; i++) {
+      const input = document.createElement('input');
+      input.placeholder = 'Player ' + (i + 1);
+      input.maxLength = 16;
+      input.setAttribute('aria-label', 'Player ' + (i + 1) + ' name');
+      input.value = '';
+      nameInputs.appendChild(input);
+    }
+    const first = nameInputs.querySelector('input');
+    if (first) first.focus();
+  }
+
+  $('minusBtn').addEventListener('click', () => {
+    let n = parseInt(playerCountEl.textContent, 10);
+    if (n > MIN_PLAYERS) { n--; playerCountEl.textContent = n; renderNameInputs(); }
+  });
+  $('plusBtn').addEventListener('click', () => {
+    let n = parseInt(playerCountEl.textContent, 10);
+    if (n < MAX_PLAYERS) { n++; playerCountEl.textContent = n; renderNameInputs(); }
+  });
+
+  function startGame() {
+    const inputs = nameInputs.querySelectorAll('input');
+    players = Array.from(inputs).map((inp, i) => (inp.value.trim() || 'Player ' + (i + 1)));
+    currentIndex = 0;
+    used = { TRUTH: new Set(), DARE: new Set() };
+    renderChips();
+    renderTurn();
+    showScreen('game');
+  }
+  $('startBtn').addEventListener('click', startGame);
+
+  // ---------- Player chips ----------
+  const playerChips = $('playerChips');
+  function renderChips() {
+    playerChips.innerHTML = '';
+    players.forEach((name, i) => {
+      const chip = document.createElement('div');
+      chip.className = 'chip' + (i === currentIndex ? ' current' : '');
+      chip.textContent = name;
+      chip.title = 'Make this player the next up';
+      chip.addEventListener('click', () => {
+        currentIndex = i;
+        renderChips();
+        renderTurn();
+      });
+      playerChips.appendChild(chip);
+    });
+  }
+
+  // ---------- Turn ----------
+  const turnPlayerEl = $('turnPlayer');
+  const turnHintEl = $('turnHint');
+  const challengeCard = $('challengeCard');
+
+  function renderTurn() {
+    challengeCard.classList.remove('active');
+    challengeCard.style.display = 'none';
+    turnPlayerEl.textContent = players[currentIndex] + ', you're up!';
+    turnHintEl.textContent = 'Choose Truth or Dare';
+    renderChips();
+  }
+
+  // ---------- Challenge ----------
+  function pickChallenge(type) {
+    const bank = type === 'TRUTH' ? TRUTHS : DARES;
+    let pool = bank.filter((_, idx) => !used[type].has(idx));
+    if (pool.length === 0) {
+      used[type].clear();
+      pool = bank.slice();
+    }
+    const text = pool[Math.floor(Math.random() * pool.length)];
+    const idx = bank.indexOf(text);
+    used[type].add(idx);
+    return text;
+  }
+
+  function showChallenge(type) {
+    const text = pickChallenge(type);
+    challengeCard.style.display = 'block';
+    challengeCard.classList.add('active');
+    $('challengeType').textContent = type;
+    $('challengeType').className = 'challenge-type ' + type;
+    $('challengeText').textContent = text;
+    turnHintEl.textContent = players[currentIndex] + ', tell us the truth or take on the dare!';
+  }
+
+  $('truthBtn').addEventListener('click', () => showChallenge('TRUTH'));
+  $('dareBtn').addEventListener('click', () => showChallenge('DARE'));
+
+  $('nextBtn').addEventListener('click', () => {
+    currentIndex = (currentIndex + 1) % players.length;
+    renderTurn();
+  });
+
+  // ---------- Winner / restart ----------
+  function checkWinner() {
+    const total = used.TRUTH.size + used.DARE.size;
+    if (players.length <= 3 && total >= 5) return true;
+    if (players.length > 3 && total >= 8) return true;
+    return false;
+  }
+
+  function finishGame() {
+    const name = players[currentIndex];
+    $('winnerName').textContent = name;
+    showScreen('winner');
+  }
+
+  function resetToSetup() {
+    showScreen('setup');
+    renderNameInputs();
+  }
+
+  $('restartBtn').addEventListener('click', () => {
+    if (confirm('Restart the game? All progress will be lost.')) resetToSetup();
+  });
+  $('playAgainBtn').addEventListener('click', () => {
+    used = { TRUTH: new Set(), DARE: new Set() };
+    currentIndex = 0;
+    renderChips();
+    renderTurn();
+    showScreen('game');
+  });
+  $('winnerRestartBtn').addEventListener('click', resetToSetup);
+
+  // keyboard: Enter on name input starts game
+  nameInputs.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') startGame();
+  });
+
+  // ---------- Init ----------
+  spawnSparkles();
+  renderNameInputs();
+})();
+</script>
+</body>
+</html>
